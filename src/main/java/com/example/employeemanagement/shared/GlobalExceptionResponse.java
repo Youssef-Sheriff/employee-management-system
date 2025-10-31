@@ -1,25 +1,38 @@
 package com.example.employeemanagement.shared;
 
-import lombok.AllArgsConstructor;
-import lombok.Getter;
-import lombok.Setter;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
+import java.util.List;
+
 @ControllerAdvice
 public class GlobalExceptionResponse {
+
     @ExceptionHandler(NoResourceFoundException.class)
-    public ResponseEntity<Test> handleNoResourceFoundException(NoResourceFoundException ex) {
-        return new ResponseEntity<>(new Test("Custom Error"), HttpStatus.NOT_FOUND);
+    public ResponseEntity<GlobalResponse<?>> handleNoResourceFoundException(NoResourceFoundException ex) {
+        List<GlobalResponse.ErrorItem> errors = List.of(new GlobalResponse.ErrorItem("Resource is not found"));
+        return new ResponseEntity<>(new GlobalResponse<>(errors), HttpStatus.NOT_FOUND);
     }
+
+    @ExceptionHandler(CustomResponseException.class)
+    public ResponseEntity<GlobalResponse<?>> handleCustomResponseException(CustomResponseException ex) {
+        var errors = List.of(new GlobalResponse.ErrorItem(ex.getMessage()));
+        return new ResponseEntity<>(new GlobalResponse<>(errors), HttpStatus.resolve(ex.getCode()));
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<GlobalResponse<?>> handleValidationException(MethodArgumentNotValidException ex) {
+//        var errors = List.of(new GlobalResponse.ErrorItem(ex.getMessage()));
+        var errors = ex.getBindingResult().getFieldErrors().stream()
+                .map(err -> new GlobalResponse.ErrorItem(err.getField()) + " " + err.getDefaultMessage())
+                .toList();
+
+        return new ResponseEntity<>(new GlobalResponse<>(errors), HttpStatus.NOT_FOUND);
+    }
+
 }
 
-@Setter
-@Getter
-@AllArgsConstructor
-class Test {
-    private String message;
-}

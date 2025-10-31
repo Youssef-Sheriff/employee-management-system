@@ -2,6 +2,8 @@ package com.example.employeemanagement.controllers;
 
 
 import com.example.employeemanagement.entities.Employee;
+import com.example.employeemanagement.shared.CustomResponseException;
+import com.example.employeemanagement.shared.GlobalResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -18,21 +20,20 @@ public class EmployeeController {
     ArrayList<Employee> employees = new ArrayList<>();
 
     @GetMapping
-    public ResponseEntity<ArrayList<Employee>> getAll() {
-        return new ResponseEntity<ArrayList<Employee>>(employees, HttpStatus.OK);
+    public ResponseEntity<GlobalResponse<ArrayList<Employee>>> getAll() {
+        return new ResponseEntity<>(new GlobalResponse<>(employees), HttpStatus.OK);
     }
 
     @GetMapping("/{employeeId}")
-    public ResponseEntity<Employee> getOne(@PathVariable UUID employeeId) {
-        Optional<Employee> employee = employees.stream()
+    public ResponseEntity<GlobalResponse<Employee>> getOne(@PathVariable UUID employeeId) {
+        Employee employee = employees.stream()
                 .filter(emp -> emp.getId().equals(employeeId))
-                .findFirst();
+                .findFirst()
+                .orElseThrow(() -> CustomResponseException.ResourceNotFound(
+                        "Employee with " + employeeId + " not found"
+                ));
 
-        if (employee.isEmpty()) {
-            return new ResponseEntity<>(HttpStatus.NOT_FOUND);
-        }
-
-        return new ResponseEntity<Employee>(employee.get(), HttpStatus.OK);
+        return new ResponseEntity<>(new GlobalResponse<>(employee), HttpStatus.OK);
     }
 
     @DeleteMapping("/{employeeId}")
@@ -51,36 +52,33 @@ public class EmployeeController {
     }
 
     @PutMapping("/{employeeId}")
-    public ResponseEntity<Employee> updateOne(@PathVariable UUID employeeId, @RequestBody @Valid Employee employee) {
-        Optional<Employee> existingEmployee = employees.stream()
+    public ResponseEntity<GlobalResponse<Employee>> updateOne(@PathVariable UUID employeeId, @RequestBody @Valid Employee employee) {
+        Employee existingEmployee = employees.stream()
                 .filter(emp -> emp.getId().equals(employeeId))
-                .findFirst();
+                .findFirst()
+                .orElseThrow(() -> CustomResponseException.ResourceNotFound(
+                        "Employee with " + employeeId + " not found"
+                ));
 
-        if (existingEmployee.isEmpty()) {
-            return new ResponseEntity<>(HttpStatus.NOT_FOUND);
-        }
+        existingEmployee.setFirstName(employee.getFirstName());
+        existingEmployee.setLastName(employee.getLastName());
+        existingEmployee.setEmail(employee.getEmail());
+        existingEmployee.setPhoneNumber(employee.getPhoneNumber());
+        existingEmployee.setHireDate(employee.getHireDate());
+        existingEmployee.setDepartmentId(existingEmployee.getDepartmentId());
 
-        Employee updatedEmployee = existingEmployee.get();
-
-        updatedEmployee.setFirstName(employee.getFirstName());
-        updatedEmployee.setLastName(employee.getLastName());
-        updatedEmployee.setEmail(employee.getEmail());
-        updatedEmployee.setPhoneNumber(employee.getPhoneNumber());
-        updatedEmployee.setHireDate(employee.getHireDate());
-        updatedEmployee.setDepartmentId(employee.getDepartmentId());
-
-        return new ResponseEntity<Employee>(updatedEmployee, HttpStatus.NO_CONTENT);
+        return new ResponseEntity<>(new GlobalResponse<>(existingEmployee), HttpStatus.OK);
     }
 
     @PostMapping
-    public ResponseEntity<Employee> createOne(@RequestBody @Valid Employee employee) {
+    public ResponseEntity<GlobalResponse<Employee>> createOne(@RequestBody @Valid Employee employee) {
 
         employee.setId(UUID.randomUUID());
         employee.setDepartmentId(UUID.randomUUID());
 
         employees.add(employee);
 
-        return new ResponseEntity<Employee>(employee, HttpStatus.CREATED);
+        return new ResponseEntity<>(new GlobalResponse<>(employee), HttpStatus.CREATED);
     }
 
 }
